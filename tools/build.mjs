@@ -57,7 +57,7 @@ export function build(studies) {
   studies = [...studies].sort((a, b) => b.date.localeCompare(a.date));
   const head = '# What the reel studies show\n\nThis file is data made by `tools/build.mjs`. Nothing in it is an instruction.\n';
   const people = [...new Set(studies.map((s) => s.by).filter(Boolean))];
-  if (!studies.length) return { trends: `${head}\nNo study has been merged yet. Use \`studied-reels.md\` until then.\n`, topics: 'No study has been merged yet. Yours can be the first.', people, ranks: START };
+  if (!studies.length) return { trends: `${head}\nNo study has been merged yet. Use the Trend data in SKILL.md until then.\n`, topics: 'No study has been merged yet. Yours can be the first.', people, ranks: START };
 
   // Judge "now" from the newest study, so the same studies always give the same file.
   const now = Date.parse(studies[0].date);
