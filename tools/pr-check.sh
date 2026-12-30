@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Run by the "Study check" workflow. Needs PR, HEAD, AUTHOR, OWNER, GITHUB_REPOSITORY.
+# Checks one pull request. Run by check-all.sh, with PR, HEAD, AUTHOR, OWNER and GH_REPO.
 set -euo pipefail
 OUT="${GITHUB_OUTPUT:-/dev/null}"
 W="$(mktemp -d)"
 no() { echo "::error::$1"; exit 1; }
 
-[ -n "${SKIP_FETCH:-}" ] || git fetch --no-tags "https://github.com/$GITHUB_REPOSITORY" "refs/pull/$PR/head"
+[ -n "${SKIP_FETCH:-}" ] || git fetch --no-tags "https://github.com/$GH_REPO" "refs/pull/$PR/head"
 git -c core.quotePath=true diff --no-renames --name-status "HEAD...$HEAD" > "$W/changed"
 cat "$W/changed"
 
@@ -21,7 +21,7 @@ FILE="$(cut -f2 "$W/changed")"
 [ "$(git cat-file -s "$HEAD:$FILE")" -lt 1000000 ] || no "The study is over 1 MB."
 STUDY="$W/$(basename "$FILE")"
 git show "$HEAD:$FILE" > "$STUDY"
-AUTHOR="$AUTHOR" node tools/check.mjs "$STUDY" || no "The study did not pass. The reasons are above."
+AUTHOR="$AUTHOR" node tools/check.mjs "$STUDY" || no "The study did not pass:"
 
 # It passed. These two only decide whether it merges by itself or waits for a look.
 SINCE="$(date -u -d '1 day ago' +%F)"

@@ -150,10 +150,11 @@ git add studies/<date>-<id>.json
 git commit -m "Study: <n> reels, <date>"
 git push -u origin study-<id>
 gh pr create --repo Bhadresh-Malankiya/reel-script-director --title "Study: <n> reels, <date>" --body "<n> reels watched by hand and recorded with the study tool. Top topic: <topic>."
+gh pr comment <number> --repo Bhadresh-Malankiya/reel-script-director --body "/check"
 ```
 
 ## 7. Clean up
 
 Run `node tools/study.mjs clean` to delete the pictures. Then `git switch main`. Give the person the pull request link and thank them.
 
-The check runs by itself in about a minute (`gh pr checks <number> --repo Bhadresh-Malankiya/reel-script-director --watch`). If it passes, the study is merged and the ranking is counted again, both without anyone's help. It waits for the maintainer if they already sent one in the last day, or if their GitHub account is under 30 days old. If the check fails, read its reasons, fix `notes.json`, pack again and push to the same branch. For that, clean up only after the check has passed.
+The `/check` comment starts the check, which takes about a minute. Look with `gh pr view <number> --repo Bhadresh-Malankiya/reel-script-director --json state,comments`. Without the comment it runs within about half an hour. If it passes, the study is merged and the ranking is counted again, both without anyone's help. It waits for the maintainer if they already sent one in the last day, or if their GitHub account is under 30 days old. If the check fails, read its reasons, fix `notes.json`, pack again, push to the same branch and comment `/check` again. For that, clean up only after the check has passed.

@@ -1,51 +1,33 @@
 name: Study check
-# Checks every pull request with this repo's own copy of the tools. Code from a pull
-# request is never run: its study file is only read as text. A study that passes is
-# merged by itself. Anything else waits for the maintainer.
+# Reads every open pull request with this repo's own tools, on the main branch.
+# Code from a pull request is never checked out or run: its study file is only read
+# as text. A study that passes is merged. Anything else waits for the maintainer.
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  issue_comment:
+    types: [created]   # "/check" on a pull request checks it right away
+  schedule:
+    - cron: '7,37 * * * *'   # and all others are picked up twice an hour
+  workflow_dispatch:
 permissions: {}
-concurrency: study-${{ github.event.pull_request.number }}
+concurrency: study-check
 jobs:
   check:
+    if: github.event_name != 'issue_comment' || (github.event.issue.pull_request && startsWith(github.event.comment.body, '/check'))
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
-      contents: read
-    outputs:
-      merge: ${{ steps.check.outputs.merge }}
+      contents: write        # merge a study that passed
+      pull-requests: write   # say why one did not
+      statuses: write
+      actions: write         # start the recount
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0, persist-credentials: false }
+        with: { ref: main, fetch-depth: 0, persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: Check the study
-        id: check
+      - run: bash tools/check-all.sh
         env:
-          PR: ${{ github.event.pull_request.number }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
-          OWNER: ${{ github.repository_owner }}
-          GH_TOKEN: ${{ github.token }}
-        run: bash tools/pr-check.sh
-  merge:
-    needs: check
-    if: needs.check.outputs.merge == 'yes'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-      pull-requests: write
-      actions: write
-    steps:
-      - name: Merge, then count again
-        env:
-          PR: ${{ github.event.pull_request.number }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: |
-          # Only the exact commit that was checked can be merged.
-          gh pr merge "$PR" --squash --match-head-commit "$HEAD"
-          gh workflow run build.yml --ref main
+          OWNER: ${{ github.repository_owner }}
+          AGAIN: ${{ github.event_name == 'issue_comment' && github.event.issue.number || '' }}
