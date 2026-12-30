@@ -1,10 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkStudy, overlap, MIN_REELS } from './rules.mjs';
-import { build, rank } from './build.mjs';
+import { checkStudy, overlap, seal, MIN_REELS } from './rules.mjs';
+import { build, current, rank } from './build.mjs';
 
-const reel = (i, o = {}) => ({ n: i + 1, topic: `Topic number ${i}`, category: 'food', language: 'Hindi', hook_type: 'question', hook: 'Asks why the shop is empty', format: 'story', beats: ['Empty shop', 'The reason'], first_payoff_s: 5, length_s: 20, seconds_watched: 8, likes: 1000 + i, comments: 10, shares: 100, views: null, age_days: 5, ask: 'none', ad: false, finished: true, why: 'A worry every owner has', ...o });
-const study = (o = {}, r = () => ({})) => ({ format: 1, date: '2026-12-30', by: 'someone', country: 'IN', recorded: { seconds: 600, frames: 400 }, reels: Array.from({ length: MIN_REELS }, (_, i) => reel(i, r(i))), lessons: [{ text: 'Reels with a clear reason early were shared more', reels: [1, 2, 3] }], ...o });
+const reel = (i, o = {}) => ({ n: i + 1, topic: `Topic number ${i}`, subject: 'street_food', language: 'Hindi', hook_type: 'question', hook: 'Asks why the shop is empty', format: 'story', beats: ['Empty shop', 'The reason'], first_payoff_s: 5, length_s: 20, seconds_watched: 4 + (i % 7), likes: 1000 + i, comments: 10, shares: 100, views: null, age_days: 5, ask: 'none', ad: false, finished: true, why: 'A worry every owner has', ...o });
+const sealed = (s) => ({ ...s, seal: seal(s) });
+const study = (o = {}, r = () => ({})) => sealed({ format: 1, date: '2026-12-30', by: 'someone', country: 'IN', recorded: { seconds: 600, frames: 400 }, reels: Array.from({ length: MIN_REELS }, (_, i) => reel(i, r(i))), lessons: [{ text: 'Reels with a clear reason early were shared more', reels: [1, 2, 3] }], ...o });
+
+test('one number changed by hand is caught', () => { const s = study(); s.reels[7].likes += 1; assert.match(checkStudy(s).join(), /changed after/); });
+test('order of fields does not matter to the seal', () => { const s = study(); s.reels[0] = Object.fromEntries(Object.entries(s.reels[0]).reverse()); assert.deepEqual(checkStudy(s), []); });
+test('rejects counts a real feed never has', () => { for (const o of [{ likes: 5000 }, { seconds_watched: 5 }, { views: 3 }]) assert.notEqual(checkStudy(study({}, () => o)).length, 0); });
 
 test('a good study passes', () => assert.deepEqual(checkStudy(study()), []));
 test('Gujarati, Hindi and prices are allowed', () => assert.deepEqual(checkStudy(study({}, () => ({ why: 'દુકાન ખાલી કેમ? ₹500 में क्या मिला' }))), []));
@@ -14,7 +19,7 @@ for (const [what, o] of Object.entries({
   'bad label': { format: 'viral' }, 'negative count': { likes: -1 }, 'too long': { topic: 'x'.repeat(61) },
 })) test(`rejects ${what}`, () => assert.notEqual(checkStudy(study({}, (i) => (i === 3 ? o : {}))).length, 0));
 test('AI tools can be the topic', () => assert.deepEqual(checkStudy(study({}, (i) => ({ topic: `Claude skill ${i} that makes an AI assistant`, hook: 'Tells you to download one app' }))), []));
-test('rejects a small study', () => assert.match(checkStudy({ ...study(), reels: study().reels.slice(0, 9) }).join(), /50 to 500/));
+test('rejects a small study', () => assert.match(checkStudy(sealed({ ...study(), reels: study().reels.slice(0, 9), seal: undefined })).join(), /50 to 500/));
 test('rejects more watching than was recorded', () => assert.match(checkStudy(study({ recorded: { seconds: 60, frames: 400 } })).join(), /only 60 s/));
 test('rejects a lesson with too little behind it', () => assert.match(checkStudy(study({ lessons: [{ text: 'Food reels always do much better', reels: [1, 1, 2] }] })).join(), /3 different/));
 test('odd input never crashes the check', () => { for (const x of [null, [], 'x', {}, { reels: [null] }, { reels: [{ beats: 3 }], lessons: [null], recorded: null }]) assert.ok(checkStudy(x).length); });
@@ -27,11 +32,20 @@ test('ranks by hits inside each study and needs more than one lucky reel', () =>
   assert.deepEqual(r.map((x) => [x.k, x.reels, x.hits]), [['story', 22, 12], ['showcase', 1, 1], ['list', 27, 0]]);
 });
 test('build counts, ranks and credits', () => {
-  const old = study({ date: '2026-12-01', by: 'first' }, (i) => ({ category: i < 25 ? 'travel' : 'food', likes: i < 25 ? 1e5 + i : 10 + i, topic: `Old topic ${i}` }));
-  const out = build([old, study({}, (i) => ({ category: i < 40 ? 'food' : 'travel', likes: i < 40 ? 1e6 + i : 5 + i }))]);
-  assert.match(out.ranks, /\| 1 \| Travel \| 35 \|/);
-  assert.match(out.topics, /100 reels in 2 studies/);
-  assert.deepEqual(out.people, ['someone', 'first']);
-  assert.doesNotMatch(out.trends, /undefined|NaN|\[object/);
+  const old = study({ date: '2026-12-01', by: 'first' }, (i) => ({ subject: i < 25 ? 'budget_trip' : 'street_food', likes: i < 25 ? 1e5 + i : 10 + i }));
+  const out = build([old, study({}, (i) => ({ subject: i < 40 ? 'street_food' : 'budget_trip', likes: i < 40 ? 1e6 + i : 5 + i }))]);
+  assert.match(out.ranks, /\| 1 \| Budget trip \| 35 \| 13 \|/);
+  assert.match(out.ranks, /\*\*100 reels\*\* counted from \*\*2 studies\*\* by \*\*2 people\*\*/);
+  assert.deepEqual(out.people, [['first', 1, 50], ['someone', 1, 50]]);
+  assert.doesNotMatch(out.trends + out.ranks, /undefined|NaN|\[object/);
   assert.equal(build([]).people.length, 0);
 });
+test("a stranger's written words wait, the counts don't", () => {
+  const s = study({}, () => ({ why: 'Very special wording here' }));
+  const a = build([s]), b = build([s], () => true);
+  assert.doesNotMatch(a.trends + a.ranks, /Very special|Topic number|clear reason early/);
+  assert.match(a.ranks, /Street food/);
+  assert.match(b.trends, /Very special/); assert.match(b.trends, /clear reason early/);
+  assert.doesNotMatch(b.ranks, /Topic number/);
+});
+test('one person counts at most three times', () => assert.equal(current([1, 2, 3, 4, 5].map((d) => study({ date: `2026-12-1${d}` }))).length, 3));

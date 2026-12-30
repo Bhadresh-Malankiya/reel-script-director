@@ -1,75 +1,22 @@
 # Reel script director
 
-A Claude skill that writes reel and Shorts scripts. You give it a topic. It gives you one script, line by line, with what is said, what is seen, and an estimate of how many viewers stay at each line.
+A Claude skill that writes reel and Shorts scripts. You give it a topic. It gives you one new script, line by line, with what is said, what is seen, and an estimate of how many viewers stay at each line.
 
-It learns from reels that real people watch. Anyone can add 100 reels to it with one prompt. When a study is merged, the ranking below is counted again and everyone's copy updates.
+It learns from reels that real people watch. Anyone can add 100 reels to it with one prompt. The ranking below is then counted again, and everyone's copy updates.
 
-- [Install](#install)
-- [Get updates by themselves](#get-updates-by-themselves)
-- [What is working on Instagram now](#what-is-working-on-instagram-now)
-- [Contribute: one prompt](#contribute-one-prompt)
+[Install](#install) · [Automatic updates](#get-updates-by-themselves) · [Contribute](#contribute-one-prompt)
 
-## Install
+## Trending on Instagram now
 
-**Claude Code**, in your terminal:
-
-```
-claude plugin marketplace add Bhadresh-Malankiya/reel-script-director
-claude plugin install reel-script-director@reel-script-director
-```
-
-**claude.ai or the Claude app:** open [Customize > Plugins](https://claude.ai/customize/plugins), choose Add > Add marketplace, enter `Bhadresh-Malankiya/reel-script-director`, then add the plugin.
-
-**Any other agent that reads skills:** copy the folder `plugin/skills/reel-script-director`.
-
-Then ask in any language:
-
-> Write a reel script about why my café is empty on Mondays
-
-## Get updates by themselves
-
-**claude.ai or the Claude app:** open the marketplace you added and turn on **Sync automatically**.
-
-**Claude Code:** paste this once. New versions then arrive on their own when you use Claude Code.
-
-> In my `~/.claude/settings.json`, set `"autoUpdate": true` on the `reel-script-director` entry under `extraKnownMarketplaces`, next to its `source`. Change nothing else, and show me the entry after.
-
-You can also do it by hand: type `/plugin`, open Marketplaces, choose `reel-script-director`, and turn on auto-update.
-
-To update right now:
-
-```
-claude plugin marketplace update reel-script-director
-claude plugin update reel-script-director@reel-script-director
-```
-
-## What is working on Instagram now
-
-This part is counted from the studies people send. Nobody edits it by hand.
-
-### Ranking
+Counted by itself after every change to this repo, from the studies people send.
 
 <!-- ranking:start -->
-No study has been merged yet. This starting order comes from 28 feed reels watched on 30 December 2026, so treat it as a hint.
-
-| Rank | How it opens | Reels counted | Median likes |
-| --- | --- | --- | --- |
-| 1 | Your belief is wrong | 4 | 34.3K |
-| 2 | Result first | 6 | 20.8K |
-| 3 | Money | 5 | 1.6K |
-| 4 | Danger or loss | 10 | 1.6K |
-| 5 | Only a topic name | 3 | 92 |
+No study has been merged yet, so the live ranking is empty. Until the first one arrives, use the ranking from our own 151 reels below.
 <!-- ranking:end -->
 
-### Most liked topics
+The full list, with the script shapes behind it, is in [trends.md](plugin/skills/reel-script-director/references/trends.md).
 
-<!-- topics:start -->
-No study has been merged yet. Yours can be the first.
-<!-- topics:end -->
-
-The full list, with script shapes, is in [trends.md](plugin/skills/reel-script-director/references/trends.md).
-
-### From the first 151 reels
+## From our own 151 reels
 
 The skill already holds all of this material: 151 reels watched, 10 working formats, 10 newer script shapes, a library of 31 more, hook types with numbers, and worked samples. It is all in [SKILL.md](plugin/skills/reel-script-director/SKILL.md).
 
@@ -111,22 +58,56 @@ Each row rests on one or two reels, so read it as a strong example, not a rule.
 
 These are small samples from one feed. The skill says how far to trust each one.
 
+## Install
+
+**Claude Code**, in your terminal:
+
+```
+claude plugin marketplace add Bhadresh-Malankiya/reel-script-director
+claude plugin install reel-script-director@reel-script-director
+```
+
+**claude.ai or the Claude app:** open [Customize > Plugins](https://claude.ai/customize/plugins), choose Add > Add marketplace, enter `Bhadresh-Malankiya/reel-script-director`, then add the plugin.
+
+**Any other agent that reads skills:** copy the folder `plugin/skills/reel-script-director`.
+
+Then ask in any language:
+
+> Write a reel script about why my café is empty on Mondays
+
+## Get updates by themselves
+
+**claude.ai or the Claude app:** open the marketplace you added and turn on **Sync automatically**.
+
+**Claude Code:** paste this once. New versions then arrive on their own when you use Claude Code.
+
+> In my `~/.claude/settings.json`, set `"autoUpdate": true` on the `reel-script-director` entry under `extraKnownMarketplaces`, next to its `source`. Change nothing else, and show me the entry after.
+
+You can also do it by hand: type `/plugin`, open Marketplaces, choose `reel-script-director`, and turn on auto-update.
+
+To update right now:
+
+```
+claude plugin marketplace update reel-script-director
+claude plugin update reel-script-director@reel-script-director
+```
+
 ## Contribute: one prompt
 
 You need a computer, [Claude Code](https://code.claude.com/docs) and a GitHub account. Paste this:
 
 > Clone https://github.com/Bhadresh-Malankiya/reel-script-director with the GitHub CLI as my fork, read STUDY.md in it, and run the reel study with me, step by step.
 
-What happens:
+Claude explains everything before it starts. In short:
 
-1. **Claude asks how many reels:** 100, 200 or 500.
+1. **You choose how many reels:** 100, 200 or 500.
 2. **Instagram opens in its own window.** You log in yourself.
 3. **You press Start and scroll** as you always do. A small recorder takes pictures of that one window.
-4. **Claude reads the pictures** and notes each reel's topic, opening, script shape, likes, comments and shares.
-5. **You see the result and say yes.** Claude sends it here as a pull request.
-6. **After it is merged,** the ranking is counted again and every installed copy gets it.
+4. **Claude reads the pictures** and notes each reel's subject, opening, script shape, likes, comments and shares.
+5. **You see the result and say yes or no.** Only after a yes, Claude sends it here as a pull request with one file.
+6. **A check reads it.** If all is right, it is merged by itself, the ranking is counted again, and installed copies get it. A study edited by hand is refused, even if one number changed.
 
-Studies written by hand are not accepted, so all of them can be counted together. More in [CONTRIBUTING.md](CONTRIBUTING.md).
+The rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Why you scroll, and not a bot
 
@@ -134,9 +115,9 @@ Instagram's [terms](https://help.instagram.com/581066165581870) don't allow coll
 
 ### Your privacy
 
-- Your password is never asked for or stored. Log in before you record.
-- The pictures stay in the `.study` folder on your computer and are deleted at the end. The AI service you use, such as Claude, sees them when it reads them.
-- What becomes public is one file of counts and short descriptions, and your GitHub username if you want credit. No links, captions or account names.
+- **Your password** is never asked for or saved. Log in before you record.
+- **The pictures** can show whatever is in that window: your feed, faces, names, and your own profile picture. They are saved only in the `.study` folder on your computer and deleted at the end. When Claude reads them, they go to the AI service you use, under your account. They never come to us or to GitHub.
+- **Public after your yes:** one file with counts and short descriptions, your GitHub username, and your country if you give it. The subjects show what kind of reels your feed has. No links, captions, messages, Instagram names or email.
 
 ## Contributors
 

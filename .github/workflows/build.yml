@@ -1,8 +1,9 @@
 name: Update trends
+# Counts everything again after each change on main. A number edited by hand in the README
+# or in trends.md is overwritten here.
 on:
   push:
     branches: [main]
-    paths: ['studies/**', 'tools/**']
   workflow_dispatch:
 permissions:
   contents: write

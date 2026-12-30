@@ -11,7 +11,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkStudy } from './rules.mjs';
+import { checkStudy, seal } from './rules.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const HOME = join(ROOT, '.study');
@@ -73,6 +73,7 @@ if (cmd === 'start') {
     recorded: { seconds: Math.round(s.seconds), frames: s.frames },
     reels: notes.reels.map((r, i) => ({ ...r, n: i + 1 })), lessons: notes.lessons ?? [],
   };
+  study.seal = seal(study);
   const bad = checkStudy(study);
   if (bad.length) { console.error(`Fix these in .study/notes.json, then pack again:\n${bad.slice(0, 40).map((b) => `- ${b}`).join('\n')}`); process.exit(1); }
   const dir = join(ROOT, 'studies');

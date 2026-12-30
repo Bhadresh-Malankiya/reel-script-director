@@ -1,38 +1,51 @@
 name: Study check
-# Runs this repo's own copy of the check. Code from the pull request is never run:
-# its study file is only read as text.
+# Checks every pull request with this repo's own copy of the tools. Code from a pull
+# request is never run: its study file is only read as text. A study that passes is
+# merged by itself. Anything else waits for the maintainer.
 on:
   pull_request_target:
     types: [opened, synchronize, reopened]
-permissions:
-  contents: read
+permissions: {}
+concurrency: study-${{ github.event.pull_request.number }}
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      merge: ${{ steps.check.outputs.merge }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Check the study
+        id: check
         env:
           PR: ${{ github.event.pull_request.number }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           OWNER: ${{ github.repository_owner }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/pr-check.sh
+  merge:
+    needs: check
+    if: needs.check.outputs.merge == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Merge, then count again
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          set -euo pipefail
-          git fetch --no-tags "https://github.com/$GITHUB_REPOSITORY" "refs/pull/$PR/head"
-          git -c core.quotePath=true diff --no-renames --name-status "HEAD...$HEAD" > /tmp/changed
-          cat /tmp/changed
-          if [ "$AUTHOR" = "$OWNER" ] && ! grep -q $'\tstudies/' /tmp/changed; then
-            echo "Maintainer change with no study in it."; exit 0
-          fi
-          if [ "$(wc -l < /tmp/changed)" != 1 ] || ! grep -qP '^A\tstudies/\d{4}-\d{2}-\d{2}-[0-9a-f]{6}\.json$' /tmp/changed; then
-            echo "::error::A contribution adds exactly one new file in studies/, made by the study prompt in the README."; exit 1
-          fi
-          FILE="$(cut -f2 /tmp/changed)"
-          [ "$(git ls-tree "$HEAD" "$FILE" | cut -d' ' -f1)" = 100644 ] || { echo "::error::The study must be a plain file."; exit 1; }
-          git show "$HEAD:$FILE" > "/tmp/$(basename "$FILE")"
-          node tools/check.mjs "/tmp/$(basename "$FILE")"
+          # Only the exact commit that was checked can be merged.
+          gh pr merge "$PR" --squash --match-head-commit "$HEAD"
+          gh workflow run build.yml --ref main

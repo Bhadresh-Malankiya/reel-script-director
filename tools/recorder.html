@@ -26,7 +26,7 @@
     <p class="soft">It opens in its own window. Go to Reels before you record.</p>
     <button id="open">Open Instagram</button></li>
   <li><h2>2. Start recording</h2>
-    <p class="soft">Pick the Instagram tab or window in the box that appears. Keep that window visible, not minimised.</p>
+    <p class="soft">Pick the Instagram tab or window in the box that appears. Keep that window visible, not minimised. A tall, narrow window works best.</p>
     <button id="start" class="main">Start recording</button><button id="pause" disabled>Pause</button></li>
   <li><h2>3. Scroll at your normal speed</h2>
     <p class="soft">Watch the good ones to the end. Skip the rest after 2 or 3 seconds. Stay in Reels, and press Pause before you open messages.</p>
@@ -36,6 +36,7 @@
     <p class="soft">Go back to Claude after this. It writes the study from the pictures.</p>
     <button id="done" disabled>I'm done</button></li>
 </ol>
+<p id="wide" hidden>That window is wide. Make it narrow and tall, like a phone, so the counts are easier to read.</p>
 <p id="msg" role="status"></p>
 <script>
 const C = "__CONFIG__";
@@ -55,12 +56,13 @@ show();
 
 $('open').onclick = () => window.open('https://www.instagram.com/reels/', 'reels', 'width=560,height=940');
 
-// Eight small pictures go on one sheet, each with its time under it.
+// Six tall pictures (or two wide ones) go on one sheet, each with its time under it.
+// They are kept as large as Claude can see, because the counts are in small print.
 function flush() {
   if (!tiles.length) return sending;
   const batch = tiles; tiles = [];
   const { width: w, height: h } = batch[0].c;
-  const cols = w < h * 0.95 ? 4 : 2;
+  const cols = w < h * 0.95 ? 3 : 1;
   const sheet = new OffscreenCanvas(cols * w, Math.ceil(batch.length / cols) * (h + GAP));
   const g = sheet.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, sheet.width, sheet.height);
@@ -87,12 +89,13 @@ function take(src, sw, sh) {
   const took = last ? Math.min(now - last, C.every * 3) : C.every;
   last = now; total += took;
   const tall = sw < sh * 0.95;
-  const k = Math.min((tall ? 390 : 780) / sw, (tall ? 740 : 496) / sh);
+  const k = Math.min((tall ? 520 : 1560) / sw, 756 / sh);
   const c = new OffscreenCanvas(Math.round(sw * k), Math.round(sh * k));
   if (tiles.length && (tiles[0].c.width !== c.width || tiles[0].c.height !== c.height)) flush();
   c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
   tiles.push({ c, at: total, took });
-  if (tiles.length === (tall ? 8 : 6)) flush();
+  if (tiles.length === (tall ? 6 : 2)) flush();
+  $('wide').hidden = tall;
   show();
 }
 

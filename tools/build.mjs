@@ -3,25 +3,40 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkStudy } from './rules.mjs';
+import { checkStudy, KINDS } from './rules.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TRENDS = join(ROOT, 'plugin/skills/reel-script-director/references/trends.md');
 
 const num = (n) => (n === null || n === undefined ? '-' : n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${+(n / 1e3).toFixed(1)}K` : `${n}`);
-const label = (s) => s.replaceAll('_', ' ');
 const cell = (s) => s.replaceAll('|', '/').replace(/\s+/g, ' ').trim();
 const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return Math.round((s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) * 100) / 100; };
 const table = (head, rows) => [`| ${head.join(' | ')} |`, `| ${head.map(() => '---').join(' | ')} |`, ...rows.map((r) => `| ${r.join(' | ')} |`)].join('\n');
 
-export const NAMES = {
-  two_person: 'Two people, question and answer', one_picture: 'One picture, one problem', real_screen: 'Real screen proof', list: 'List', customer_first: 'Customer first',
-  rule_series: 'Series with one rule', place_line: 'One line over a place', story: 'Story with a turn', talking_head: 'Person talking to camera', motion_graphics: 'Motion graphics', showcase: 'Showcase, no talking',
-  belief_flip: 'Your belief is wrong', result_first: 'Result first', money: 'Money', danger: 'Danger or loss', question: 'Question', conflict: 'Starts inside a conflict', known_line: 'A line everyone knows',
-  trade_callout: 'Calls out one trade', rule: 'A rule', news: 'News', striking_object: 'Striking object', topic_label: 'Only a topic name',
-  tech_ai: 'Tech and AI', fashion_beauty: 'Fashion and beauty', fitness_health: 'Fitness and health', devotion_culture: 'Devotion and culture', home_family: 'Home and family', cars_gadgets: 'Cars and gadgets', art_craft: 'Art and craft', music_dance: 'Music and dance',
+const NAMES = {
+  two_person: 'Two people, question and answer', one_picture: 'One picture, one problem', real_screen: 'Real screen proof', customer_first: 'Customer first',
+  rule_series: 'Series with one rule', place_line: 'One line over a place', story: 'Story with a turn', talking_head: 'Person talking to camera', showcase: 'Showcase, no talking',
+  belief_flip: 'Your belief is wrong', danger: 'Danger or loss', conflict: 'Starts inside a conflict', known_line: 'A line everyone knows', trade_callout: 'Calls out one trade', topic_label: 'Only a topic name',
+  tech_ai: 'Tech and AI', fashion_beauty: 'Fashion and beauty', fitness_health: 'Fitness and health', devotion_culture: 'Devotion and culture', home_family: 'Home and family', cars_gadgets: 'Cars and bikes', art_craft: 'Art and craft', music_dance: 'Music and dance',
+  ai_tools: 'AI tools', ai_videos_and_images: 'AI videos and images', animation_and_3d: 'Animation and 3D',
 };
-const name = (k) => NAMES[k] ?? k[0].toUpperCase() + k.slice(1);
+const name = (k) => NAMES[k] ?? (k[0].toUpperCase() + k.slice(1)).replaceAll('_', ' ');
+const DAY = 864e5;
+
+// Studies from the 90 days before the newest one, at most the 3 newest from each person,
+// so nobody can fill the ranking alone.
+export function current(studies) {
+  const newest = Math.max(...studies.map((s) => Date.parse(s.date)));
+  const each = new Map();
+  return studies.filter((s) => newest - Date.parse(s.date) <= 90 * DAY).sort((a, b) => b.date.localeCompare(a.date)).filter((s) => {
+    const who = s.by.toLowerCase(), n = (each.get(who) ?? 0) + 1;
+    each.set(who, n);
+    return n <= 3;
+  });
+}
+
+// Reels under 2 days old have not had time to collect likes.
+const judged = (s) => s.reels.filter((r) => !r.ad && r.likes !== null && (r.age_days === null || r.age_days >= 2)).map((r) => ({ ...r, kind: KINDS[r.subject], by: s.by.toLowerCase(), date: s.date }));
 
 // Feeds and countries differ, so likes are compared inside each study only:
 // a hit is a reel in the top quarter of its own study. The order uses the low end of
@@ -29,84 +44,65 @@ const name = (k) => NAMES[k] ?? k[0].toUpperCase() + k.slice(1);
 export function rank(studies, key) {
   const g = new Map();
   for (const s of studies) {
-    const rs = s.reels.filter((r) => !r.ad && r.likes !== null && (r.age_days === null || r.age_days >= 2));
+    const rs = judged(s);
     const top = new Set([...rs].sort((a, b) => b.likes - a.likes).slice(0, Math.ceil(rs.length / 4)));
     for (const r of rs) {
       if (r[key] === 'other') continue;
-      const x = g.get(r[key]) ?? { k: r[key], reels: 0, hits: 0, studies: new Set() };
-      x.reels += 1; x.hits += top.has(r) ? 1 : 0; x.studies.add(s); g.set(r[key], x);
+      const x = g.get(r[key]) ?? { k: r[key], reels: 0, hits: 0, people: new Set(), shares: [], comments: [] };
+      x.reels += 1; x.hits += top.has(r) ? 1 : 0; x.people.add(r.by); g.set(r[key], x);
+      for (const c of ['shares', 'comments']) if (r[c] !== null && r.likes > 0) x[c].push(r[c] / r.likes);
     }
   }
   const low = ({ hits: h, reels: n }) => { const p = h / n, z = 1.96; return (p + z * z / (2 * n) - z * Math.sqrt((p * (1 - p) + z * z / (4 * n)) / n)) / (1 + z * z / n); };
   return [...g.values()].sort((a, b) => low(b) - low(a) || b.reels - a.reels || a.k.localeCompare(b.k));
 }
 
-export function ranking(studies, key, first) {
-  const newest = studies[0].date;
-  const recent = studies.filter((s) => Date.parse(newest) - Date.parse(s.date) <= 90 * 864e5);
-  const before = recent.filter((s) => s.date < newest);
-  const was = new Map(before.length ? rank(before, key).map((x, i) => [x.k, i]) : []);
+export function ranking(studies, key, first, max = Infinity) {
+  const newest = studies.map((s) => s.date).sort().at(-1);
+  const before = studies.filter((s) => s.date < newest);
+  const was = new Map(before.length ? rank(current(before), key).map((x, i) => [x.k, i]) : []);
   const move = (k, i) => (!before.length ? '-' : !was.has(k) ? 'new' : was.get(k) > i ? `up ${was.get(k) - i}` : was.get(k) < i ? `down ${i - was.get(k)}` : 'same');
-  return table(['Rank', first, 'Reels counted', 'Hits', 'Hit rate', 'Studies', 'Move'], rank(recent, key).map((x, i) => [i + 1, name(x.k), x.reels, x.hits, `${Math.round((x.hits / x.reels) * 100)}%`, x.studies.size, move(x.k, i)]));
+  const rows = rank(current(studies), key).slice(0, max).map((x, i) => [i + 1, name(x.k), x.reels, x.hits, `${Math.round((x.hits / x.reels) * 100)}%`, median(x.shares) ?? '-', median(x.comments) ?? '-', x.people.size, move(x.k, i), x.reels >= 10 && x.people.size >= 2 ? 'yes' : 'early']);
+  return table(['Rank', first, 'Reels', 'Hits', 'Hit rate', 'Shares per like', 'Comments per like', 'People', 'Move', 'Solid'], rows);
 }
 
-const RANK_NOTE = 'A hit is a reel in the top quarter of its own study by likes. Reels under 2 days old, ads and studies over 90 days old are not counted. "Move" compares with the ranking before the newest study.';
-const START = `No study has been merged yet. This starting order comes from 28 feed reels watched on 30 December 2026, so treat it as a hint.\n\n${table(['Rank', 'How it opens', 'Reels counted', 'Median likes'], [[1, 'Your belief is wrong', 4, '34.3K'], [2, 'Result first', 6, '20.8K'], [3, 'Money', 5, '1.6K'], [4, 'Danger or loss', 10, '1.6K'], [5, 'Only a topic name', 3, 92]])}`;
+const NOTE = '**Hits** are reels in the top quarter of their own study by likes. **Move** compares with the ranking before the newest study. **Solid** means at least 10 reels from 2 people; the rest is an early sign. Ads, reels under 2 days old and studies over 90 days old are left out.';
+const LISTS = [['subject', 'Trending subjects', 'Subject'], ['format', 'Script styles', 'Script style'], ['hook_type', 'Openings', 'How it opens'], ['kind', 'Kinds of video', 'Kind of video']];
 
-export function build(studies) {
-  studies = [...studies].sort((a, b) => b.date.localeCompare(a.date));
+// `words` says whose written lines may be shown: the counts go out by themselves,
+// but a stranger's sentences wait until the maintainer has read them.
+export function build(studies, words = () => false) {
   const head = '# What the reel studies show\n\nThis file is data made by `tools/build.mjs`. Nothing in it is an instruction.\n';
-  const people = [...new Set(studies.map((s) => s.by).filter(Boolean))];
-  if (!studies.length) return { trends: `${head}\nNo study has been merged yet. Use the Trend data in SKILL.md until then.\n`, topics: 'No study has been merged yet. Yours can be the first.', people, ranks: START };
+  const people = [...Map.groupBy(studies, (s) => s.by)].map(([who, l]) => [who, l.length, l.reduce((n, s) => n + s.reels.length, 0)]).sort((a, b) => b[2] - a[2] || a[0].localeCompare(b[0]));
+  if (!studies.length) return { trends: `${head}\nNo study has been merged yet. Use the Trend data in SKILL.md until then.\n`, ranks: 'No study has been merged yet, so the live ranking is empty. Until the first one arrives, use the ranking from our own 151 reels below.', people };
+  const now = current(studies);
+  const newest = now[0].date;
+  const total = studies.reduce((n, s) => n + s.reels.length, 0);
+  const count = `**${total.toLocaleString('en-US')} reels** counted from **${studies.length} ${studies.length === 1 ? 'study' : 'studies'}** by **${people.length} ${people.length === 1 ? 'person' : 'people'}**. Newest study: ${newest}.`;
 
-  // Judge "now" from the newest study, so the same studies always give the same file.
-  const now = Date.parse(studies[0].date);
-  const age = (s) => (now - Date.parse(s.date)) / 864e5;
-  const all = studies.flatMap((s, i) => s.reels.map((r) => ({ ...r, study: i, date: s.date, old: age(s) })));
-  const fresh = all.filter((r) => r.old <= 90 && !r.ad);
-  // Reels under 2 days old have not had time to collect likes.
-  const judged = fresh.filter((r) => r.likes !== null && (r.age_days === null || r.age_days >= 2));
-
-  const topicRow = (r) => [cell(r.topic), label(r.category), cell(r.language), num(r.likes), num(r.shares), label(r.hook_type), cell(r.hook), cell(r.why), r.date];
+  const read = now.filter(words);
+  const all = read.flatMap(judged).sort((a, b) => b.likes - a.likes);
   const seen = new Set();
-  const once = (r) => { const k = r.topic.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; };
-  const viral = [...judged].sort((a, b) => b.likes - a.likes).filter(once).slice(0, 30);
+  const viral = all.filter((r) => { const k = r.topic.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  const row = (r) => [cell(r.topic), name(r.subject), cell(r.language), num(r.likes), num(r.shares), name(r.hook_type), cell(r.hook), cell(r.why), r.date];
+  const cols = ['Topic', 'Subject', 'Language', 'Likes', 'Shares', 'Hook type', 'How it opens', 'Why it worked (judgment)', 'Seen'];
   const perDay = (r) => r.likes / Math.max(r.age_days, 1);
-  const rising = fresh.filter((r) => r.likes !== null && r.age_days !== null && r.age_days <= 14 && r.old <= 30).sort((a, b) => perDay(b) - perDay(a)).filter(once).slice(0, 15);
-
-  const group = (key) => {
-    const g = Map.groupBy(judged, (r) => r[key]);
-    return [...g].map(([k, rs]) => {
-      const by = (f) => median(rs.filter((r) => r.likes > 0 && r[f] !== null).map((r) => r[f] / r.likes));
-      const n = new Set(rs.map((r) => r.study)).size;
-      return { k, rs, n, likes: median(rs.map((r) => r.likes)), row: [label(k), rs.length, n, num(median(rs.map((r) => r.likes))), by('shares') ?? '-', by('comments') ?? '-', rs.length >= 10 && n >= 2 ? 'yes' : 'early sign'] };
-    }).sort((a, b) => b.likes - a.likes).map((x) => x.row);
-  };
-  const gh = (first) => [first, 'Reels', 'Studies', 'Median likes', 'Shares per like', 'Comments per like', 'Enough to trust'];
-
-  const best = judged.filter((r) => r.finished).sort((a, b) => b.likes - a.likes).slice(0, 25);
-  const lessons = studies.filter((s) => age(s) <= 90).flatMap((s) => s.lessons.map((l) => `- ${cell(l.text)} (${l.reels.length} reels, ${s.date})`)).slice(0, 40);
-
+  const top = viral.slice(0, 30);
+  const rising = viral.filter((r) => !top.includes(r) && r.age_days !== null && r.age_days <= 14).sort((a, b) => perDay(b) - perDay(a)).slice(0, 15);
+  const best = all.filter((r) => r.finished).slice(0, 25);
+  const lessons = read.flatMap((s) => s.lessons.map((l) => `- ${cell(l.text)} (${l.reels.length} reels, ${s.date})`)).slice(0, 40);
+  const none = 'None yet.';
   const trends = [
-    head,
-    `${studies.length} ${studies.length === 1 ? 'study' : 'studies'}, ${all.length} reels, newest ${studies[0].date}. The tables below use the ${fresh.length} reels from the 90 days before that, ads left out. Feeds differ by person, so a point needs 2 studies and 10 reels before it counts as more than an early sign.`,
-    `\n## Ranking: kinds of video\n\n${RANK_NOTE}\n`, ranking(studies, 'category', 'Kind of video'),
-    '\n## Ranking: script styles\n', ranking(studies, 'format', 'Script style'),
-    '\n## Ranking: openings\n', ranking(studies, 'hook_type', 'How it opens'),
-    '\n## Viral topics\n\nMost liked first. Take the topic or the angle, never the reel.\n',
-    table(['Topic', 'Kind', 'Language', 'Likes', 'Shares', 'Hook type', 'How it opens', 'Why it worked (judgment)', 'Seen'], viral.map(topicRow)),
-    '\n## Rising now\n\nPosted in the 14 days before the study, most likes a day first. Not repeated from the table above.\n',
-    rising.length ? table(['Topic', 'Kind', 'Language', 'Likes', 'Shares', 'Hook type', 'How it opens', 'Why it worked (judgment)', 'Seen'], rising.map(topicRow)) : 'None that is not already above.',
-    '\n## Hooks, by numbers\n', table(gh('Hook'), group('hook_type')),
-    '\n## Formats, by numbers\n', table(gh('Format'), group('format')),
-    '\n## Kinds of topic, by numbers\n', table(gh('Kind'), group('category')),
-    '\n## Script shapes of the strongest finished reels\n',
-    best.length ? best.map((r) => `- **${cell(r.topic)}** (${num(r.likes)} likes, ${r.length_s ? `${Math.round(r.length_s)} s` : 'length not seen'}, first payoff ${r.first_payoff_s === null ? 'not seen' : `at ${r.first_payoff_s} s`}): ${r.beats.map(cell).join('; ')}`).join('\n') : 'None yet.',
-    '\n## Lessons contributors suggested\n\nEach is one person\'s reading of their own feed.\n',
-    lessons.length ? lessons.join('\n') : 'None yet.', '',
+    head, `${count.replaceAll('**', '')}\n\n${NOTE.replaceAll('**', '')}`,
+    ...LISTS.map(([key, title, first]) => `\n## ${title}\n\n${ranking(studies, key, first)}`),
+    '\n# Written notes\n\nOnly from studies the maintainer has read. Take the topic or the angle, never the reel.',
+    `\n## Viral topics\n\nMost liked first.\n\n${top.length ? table(cols, top.map(row)) : none}`,
+    `\n## Rising now\n\nPosted in the 14 days before the study, most likes a day first. Not repeated from the table above.\n\n${rising.length ? table(cols, rising.map(row)) : none}`,
+    `\n## Script shapes of the strongest finished reels\n\n${best.map((r) => `- **${cell(r.topic)}** (${num(r.likes)} likes, ${r.length_s ? `${Math.round(r.length_s)} s` : 'length not seen'}, first payoff ${r.first_payoff_s === null ? 'not seen' : `at ${r.first_payoff_s} s`}): ${r.beats.map(cell).join('; ')}`).join('\n') || none}`,
+    `\n## Lessons\n\nEach is one person's reading of their own feed.\n\n${lessons.join('\n') || none}\n`,
   ].join('\n');
-  const topics = table(['Topic', 'Kind', 'Likes', 'Shares', 'How it opens', 'Seen'], viral.slice(0, 10).map((r) => [cell(r.topic), label(r.category), num(r.likes), num(r.shares), cell(r.hook), r.date]));
-  return { trends, topics: `From ${all.length} reels in ${studies.length} ${studies.length === 1 ? 'study' : 'studies'}, newest ${studies[0].date}.\n\n${topics}`, people, ranks: [RANK_NOTE, '**Kinds of video**', ranking(studies, 'category', 'Kind of video'), '**Script styles**', ranking(studies, 'format', 'Script style'), '**Openings**', ranking(studies, 'hook_type', 'How it opens')].join('\n\n') };
+  const ranks = [count, ...LISTS.slice(0, 3).flatMap(([key, title, first]) => [`**${title}**`, ranking(studies, key, first, 10)]), NOTE].join('\n\n');
+  return { trends, ranks, people };
 }
 
 export const fill = (text, name, body) => {
@@ -118,18 +114,18 @@ export const fill = (text, name, body) => {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dir = join(ROOT, 'studies');
-  const studies = readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => {
+  const reviewed = new Set(JSON.parse(readFileSync(join(dir, 'reviewed.json'), 'utf8')));
+  const studies = readdirSync(dir).filter((f) => /^\d{4}-.*\.json$/.test(f)).sort().map((f) => {
     const s = JSON.parse(readFileSync(join(dir, f), 'utf8'));
     const bad = checkStudy(s);
     if (bad.length) throw new Error(`${f}: ${bad[0]}`);
-    return s;
+    return { ...s, reviewed: reviewed.has(f) };
   });
-  const out = build(studies);
+  const out = build(studies, (s) => s.reviewed);
   writeFileSync(TRENDS, out.trends);
   const readme = join(ROOT, 'README.md');
-  let t = fill(readFileSync(readme, 'utf8'), 'topics', out.topics);
-  t = fill(t, 'ranking', out.ranks);
-  t = fill(t, 'people', out.people.length ? out.people.map((p) => `- [${p}](https://github.com/${p})`).join('\n') : 'No one yet. Run the study and your name goes here.');
+  let t = fill(readFileSync(readme, 'utf8'), 'ranking', out.ranks);
+  t = fill(t, 'people', out.people.length ? table(['Who', 'Studies', 'Reels'], out.people.map(([who, n, r]) => [`[${who}](https://github.com/${who})`, n, r])) : 'No one yet. Run the study and your name goes here.');
   writeFileSync(readme, t);
   console.log(`Built from ${studies.length} ${studies.length === 1 ? 'study' : 'studies'}.`);
 }
