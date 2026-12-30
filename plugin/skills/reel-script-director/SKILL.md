@@ -10,7 +10,7 @@ One job: the user gives a topic, you give back one script. Do not make video, vo
 ## How to work
 
 1. **Read the ask, then `references/trends.md`.** Take the topic, plus any channel, language, length or instruction given. If only a topic is given, pick sensible defaults and start. Ask one question only if a fact the script depends on is missing, such as a price or an offer.
-2. **Find the one idea. Spend the most effort here.** Write five angles on the topic, then keep one. Tie at least two of them to a topic or hook that `trends.md` shows doing well now, if one fits honestly. Borrow the topic or the shape, never the reel. Drop the first angle that came to mind: it is the one everyone else asking about this topic will get. On eight accounts, one idea got about 45 to 290 times the views of the same maker's usual reel, mostly with the same look and voice.
+2. **Find the one idea. Spend the most effort here.** Make the draw from "A new script every time" first. Then write five angles on the topic that use it, and keep one. Tie at least two of them to a topic or hook that `trends.md` shows doing well now, if one fits honestly. Borrow the topic or the shape, never the reel. Drop the first angle that came to mind: it is the one everyone else asking about this topic will get. On eight accounts, one idea got about 45 to 290 times the views of the same maker's usual reel, mostly with the same look and voice.
    - Put in a number, a named person or trade, or an Indian place, habit or object the viewer knows.
    - Swap test: if the first line still works for any other product or topic, it is too general. Try again.
    - Finish this sentence in one breath: "this reel shows that ...". If you can't, narrow the topic.
@@ -29,6 +29,16 @@ The data below is a base for judgment, not a set of templates. Never copy a reel
 Many people use this skill on the same topics, so two of them must never end up with the same script.
 
 - Build it on one detail only this user has: their place, price, customer, tool, or something that happened to them. If they gave none and one would change the script, ask for it in one line, and still deliver.
+- **Make a draw before thinking of ideas.** Without it, the same topic gives everyone the same joke. Run this once, or without code pick by the current second. The kept idea must use the lead, the engine and the thing. Draw again only if one can't fit honestly, at most twice. What the user asked for always wins.
+
+```python
+import random
+r = random.SystemRandom()
+print(r.choice(["the maker or owner", "a first-time customer", "the oldest regular", "a helper or trainee", "a child", "a rival next door", "a delivery person", "an elder in the family", "a passer-by who never stops", "the object itself", "a group of friends", "someone from out of town"]), "|",
+      r.choice(["a rule and its one exception", "a count that keeps going up", "a wrong guess, corrected", "a small ritual done with full seriousness", "a trade's own words used for something else", "one thing followed from start to end", "a bet or a test", "a before and an after", "a complaint that turns into praise", "a price compared with something odd", "a secret everyone knows", "one thing removed at a time"]), "|",
+      r.choice(["a sound", "a hand movement", "a sign or a note", "a worn-out tool", "a queue or an empty seat", "a bill or a coin", "a clock or the light outside", "a smell or steam", "a bag or a box", "a vehicle", "a mistake", "a name"]))
+```
+
 - Against every script already written for this user that you can see, change the shape, the hook type and the ending. If they ask for the same topic again, change the idea too.
 - Do not reuse a line from the worked samples, the tables or `trends.md`.
 
@@ -191,6 +201,10 @@ def score(length, lines):  # lines: (start, end, rating)
         left = new
         rows.append((start, end, rating, round(stay * 100), round(left * 100)))
     return rows, round(area / length * 100)  # rows, average watched %
+
+def at3(length, lines):  # still watching at 3 s, %
+    cut = [(s, min(e, 3), q) for s, e, q in lines if s < 3]
+    return score(length, cut)[0][-1][4]
 ```
 
 Without code, use this for reels over 15 s. Still watching if every line has the same rating:
