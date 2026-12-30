@@ -14,7 +14,8 @@ It learns from reels that real people watch. Anyone can add 100 reels to it with
 **Claude Code**, in your terminal:
 
 ```
-claude plugin install reel-script-director --marketplace Bhadresh-Malankiya/reel-script-director
+claude plugin marketplace add Bhadresh-Malankiya/reel-script-director
+claude plugin install reel-script-director@reel-script-director
 ```
 
 **claude.ai or the Claude app:** open [Customize > Plugins](https://claude.ai/customize/plugins), choose Add > Add marketplace, enter `Bhadresh-Malankiya/reel-script-director`, then add the plugin.
