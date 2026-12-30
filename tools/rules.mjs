@@ -47,6 +47,9 @@ export function seal(study) {
   return createHash('sha256').update(`reel-study-1\n${JSON.stringify(sorted(rest))}`).digest('hex');
 }
 
+// For messages in a log: one line, no control characters, so nothing in a file can pose as a log command.
+export const plain = (s) => String(s).replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').slice(0, 300);
+
 const words = (s) => s.trim().split(/\s+/).length;
 
 // Short plain text only. No links, handles, hashtags, code, or lines aimed at an AI.

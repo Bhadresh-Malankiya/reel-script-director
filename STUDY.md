@@ -27,7 +27,7 @@ Ask if anything is unclear and if they want to go on. Then ask how many reels: 1
 
 ## 2. Get ready
 
-1. You need Node 20 or newer, Git, Chrome or Edge, and the [GitHub CLI](https://cli.github.com) signed in (`gh auth status`). If one is missing, give the person the one command for their computer, say what it does, and wait.
+1. You need Node 22 or newer, Git, Chrome or Edge, and the [GitHub CLI](https://cli.github.com) signed in (`gh auth status`). If one is missing, give the person the one command for their computer, say what it does, and wait.
 2. If this isn't the repo folder yet: `gh repo fork Bhadresh-Malankiya/reel-script-director --clone`, then go into it. If it is there already, run `git switch main && git fetch upstream && git merge --ff-only upstream/main`.
 3. Keep their email private. Git writes an email into every commit, so set GitHub's own no-reply address for this folder:
 

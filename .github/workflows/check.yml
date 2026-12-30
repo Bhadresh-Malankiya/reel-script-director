@@ -4,7 +4,7 @@ name: Study check
 # as text. A study that passes is merged. Anything else waits for the maintainer.
 on:
   issue_comment:
-    types: [created]   # "/check" on a pull request checks it right away
+    types: [created]   # "/check" from its author or the maintainer checks it right away
   schedule:
     - cron: '7,37 * * * *'   # and all others are picked up twice an hour
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions: {}
 concurrency: study-check
 jobs:
   check:
-    if: github.event_name != 'issue_comment' || (github.event.issue.pull_request && startsWith(github.event.comment.body, '/check'))
+    if: github.event_name != 'issue_comment' || (github.event.issue.pull_request && startsWith(github.event.comment.body, '/check') && (github.event.comment.user.id == github.event.issue.user.id || github.event.comment.user.id == github.event.repository.owner.id))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -21,9 +21,9 @@ jobs:
       statuses: write
       actions: write         # start the recount
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { ref: main, fetch-depth: 0, persist-credentials: false }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 22 }
       - run: bash tools/check-all.sh
         env:

@@ -286,6 +286,8 @@ This section is the 151 reels the skill was built on. Newer findings are in `ref
 
 Newer beats older once `trends.md` has at least two studies and ten reels behind a point. If it holds no studies yet, or all are over 90 days old, use this section and say so in one line when the user asks what is trending now.
 
+Once `trends.md` counts 300 reels or more from 3 people, take what is popular from there only. From then on, use the numbers below just as examples of how a script is shaped.
+
 Batch 1, watched in full on 29 December 2026. Views were not recorded, so judge by likes and shares. Ten reels are a small sample: treat them as clues, not laws.
 
 | Reel | Likes | Shares | Why it worked (judgment) |

@@ -22,7 +22,7 @@ while IFS=$'\t' read -r PR HEAD AUTHOR; do
     gh api "repos/$GH_REPO/issues/$PR/comments" -F body=@/tmp/say --silent
   elif grep -qx merge=yes /tmp/out; then
     # Only the exact commit that was checked can be merged.
-    if gh pr merge "$PR" --squash --match-head-commit "$HEAD"; then merged=1; git pull -q --ff-only origin main || true; fi
+    if gh pr merge "$PR" --squash --match-head-commit "$HEAD" --subject "Study by $AUTHOR (#$PR)" --body ""; then merged=1; git pull -q --ff-only origin main || true; fi
   fi
 done < /tmp/pulls
 if [ -n "$merged" ]; then gh workflow run build.yml --ref main; fi

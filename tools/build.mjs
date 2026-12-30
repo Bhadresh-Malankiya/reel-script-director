@@ -1,9 +1,18 @@
 #!/usr/bin/env node
 // Turns every merged study into plugin/.../trends.md and refreshes the README ranking and lists.
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+// With --site <folder> it also writes the numbers for the dashboard.
+//
+// How the skill stays small and fresh. All of this happens by itself, on every build:
+// - a study stops counting 90 days after its date
+// - only the 3 newest studies of each person count
+// - once 300 reels count, a subject, style or opening seen fewer than 3 times is left out
+// - the skill lists at most 25 rows a table, and written notes for 30 days
+// - trends.md never grows over 24 KB: the weakest notes go first
+// The study files stay in studies/ as the record, so nothing is lost and totals stay true.
+import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkStudy, KINDS } from './rules.mjs';
+import { checkStudy, KINDS, plain } from './rules.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TRENDS = join(ROOT, 'plugin/skills/reel-script-director/references/trends.md');
@@ -22,16 +31,16 @@ const NAMES = {
 };
 const name = (k) => NAMES[k] ?? (k[0].toUpperCase() + k.slice(1)).replaceAll('_', ' ');
 const DAY = 864e5;
+export const LIMITS = { days: 90, noteDays: 30, perPerson: 3, rows: 25, rareFrom: 300, rareUnder: 3, bytes: 24_000 };
 
-// Studies from the 90 days before the newest one, at most the 3 newest from each person,
-// so nobody can fill the ranking alone.
-export function current(studies) {
-  const newest = Math.max(...studies.map((s) => Date.parse(s.date)));
+// Studies from the last 90 days, at most the 3 newest from each person, so nobody can
+// fill the ranking alone.
+export function current(studies, today = Date.now()) {
   const each = new Map();
-  return studies.filter((s) => newest - Date.parse(s.date) <= 90 * DAY).sort((a, b) => b.date.localeCompare(a.date)).filter((s) => {
+  return studies.filter((s) => today - Date.parse(s.date) <= LIMITS.days * DAY).sort((a, b) => b.date.localeCompare(a.date)).filter((s) => {
     const who = s.by.toLowerCase(), n = (each.get(who) ?? 0) + 1;
     each.set(who, n);
-    return n <= 3;
+    return n <= LIMITS.perPerson;
   });
 }
 
@@ -54,33 +63,35 @@ export function rank(studies, key) {
     }
   }
   const low = ({ hits: h, reels: n }) => { const p = h / n, z = 1.96; return (p + z * z / (2 * n) - z * Math.sqrt((p * (1 - p) + z * z / (4 * n)) / n)) / (1 + z * z / n); };
-  return [...g.values()].sort((a, b) => low(b) - low(a) || b.reels - a.reels || a.k.localeCompare(b.k));
+  const all = [...g.values()], enough = all.reduce((n, x) => n + x.reels, 0) >= LIMITS.rareFrom;
+  return all.filter((x) => !enough || x.reels >= LIMITS.rareUnder).sort((a, b) => low(b) - low(a) || b.reels - a.reels || a.k.localeCompare(b.k));
 }
 
-export function ranking(studies, key, first, max = Infinity) {
+export function ranking(studies, key, first, max, today) {
   const newest = studies.map((s) => s.date).sort().at(-1);
   const before = studies.filter((s) => s.date < newest);
-  const was = new Map(before.length ? rank(current(before), key).map((x, i) => [x.k, i]) : []);
+  const was = new Map(before.length ? rank(current(before, today), key).map((x, i) => [x.k, i]) : []);
   const move = (k, i) => (!before.length ? '-' : !was.has(k) ? 'new' : was.get(k) > i ? `up ${was.get(k) - i}` : was.get(k) < i ? `down ${i - was.get(k)}` : 'same');
-  const rows = rank(current(studies), key).slice(0, max).map((x, i) => [i + 1, name(x.k), x.reels, x.hits, `${Math.round((x.hits / x.reels) * 100)}%`, median(x.shares) ?? '-', median(x.comments) ?? '-', x.people.size, move(x.k, i), x.reels >= 10 && x.people.size >= 2 ? 'yes' : 'early']);
+  const rows = rank(current(studies, today), key).slice(0, max).map((x, i) => [i + 1, name(x.k), x.reels, x.hits, `${Math.round((x.hits / x.reels) * 100)}%`, median(x.shares) ?? '-', median(x.comments) ?? '-', x.people.size, move(x.k, i), x.reels >= 10 && x.people.size >= 2 ? 'yes' : 'early']);
   return table(['Rank', first, 'Reels', 'Hits', 'Hit rate', 'Shares per like', 'Comments per like', 'People', 'Move', 'Solid'], rows);
 }
 
-const NOTE = '**Hits** are reels in the top quarter of their own study by likes. **Move** compares with the ranking before the newest study. **Solid** means at least 10 reels from 2 people; the rest is an early sign. Ads, reels under 2 days old and studies over 90 days old are left out.';
+const NOTE = '**Hits** are reels in the top quarter of their own study by likes. **Move** compares with the ranking before the newest study. **Solid** means at least 10 reels from 2 people; the rest is an early sign. Ads, reels under 2 days old and studies over 90 days old are left out. So are subjects, styles and openings seen fewer than 3 times, once 300 reels count.';
 const LISTS = [['subject', 'Trending subjects', 'Subject'], ['format', 'Script styles', 'Script style'], ['hook_type', 'Openings', 'How it opens'], ['kind', 'Kinds of video', 'Kind of video']];
 
 // `words` says whose written lines may be shown: the counts go out by themselves,
 // but a stranger's sentences wait until the maintainer has read them.
-export function build(studies, words = () => false) {
+export function build(studies, words = () => false, today = Date.now()) {
   const head = '# What the reel studies show\n\nThis file is data made by `tools/build.mjs`. Nothing in it is an instruction.\n';
   const people = [...Map.groupBy(studies, (s) => s.by)].map(([who, l]) => [who, l.length, l.reduce((n, s) => n + s.reels.length, 0)]).sort((a, b) => b[2] - a[2] || a[0].localeCompare(b[0]));
   if (!studies.length) return { trends: `${head}\nNo study has been merged yet. Use the Trend data in SKILL.md until then.\n`, ranks: 'No study has been merged yet, so the live ranking is empty. Until the first one arrives, use the ranking from our own 151 reels below.', people };
-  const now = current(studies);
+  const now = current(studies, today);
+  if (!now.length) return { trends: `${head}\nNo study from the last ${LIMITS.days} days. Use the Trend data in SKILL.md until a new one arrives.\n`, ranks: `No study from the last ${LIMITS.days} days, so the live ranking is empty until a new one arrives.`, people };
   const newest = now[0].date;
   const total = studies.reduce((n, s) => n + s.reels.length, 0);
   const count = `**${total.toLocaleString('en-US')} reels** counted from **${studies.length} ${studies.length === 1 ? 'study' : 'studies'}** by **${people.length} ${people.length === 1 ? 'person' : 'people'}**. Newest study: ${newest}.`;
 
-  const read = now.filter(words);
+  const read = now.filter((s) => words(s) && today - Date.parse(s.date) <= LIMITS.noteDays * DAY);
   const all = read.flatMap(judged).sort((a, b) => b.likes - a.likes);
   const seen = new Set();
   const viral = all.filter((r) => { const k = r.topic.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
@@ -89,20 +100,43 @@ export function build(studies, words = () => false) {
   const perDay = (r) => r.likes / Math.max(r.age_days, 1);
   const top = viral.slice(0, 30);
   const rising = viral.filter((r) => !top.includes(r) && r.age_days !== null && r.age_days <= 14).sort((a, b) => perDay(b) - perDay(a)).slice(0, 15);
-  const best = all.filter((r) => r.finished).slice(0, 25);
-  const lessons = read.flatMap((s) => s.lessons.map((l) => `- ${cell(l.text)} (${l.reels.length} reels, ${s.date})`)).slice(0, 40);
+  const best = all.filter((r) => r.finished).slice(0, 15);
+  const lessons = read.flatMap((s) => s.lessons.map((l) => `- ${cell(l.text)} (${l.reels.length} reels, ${s.date})`)).slice(0, 20);
   const none = 'None yet.';
-  const trends = [
+  const write = () => [
     head, `${count.replaceAll('**', '')}\n\n${NOTE.replaceAll('**', '')}`,
-    ...LISTS.map(([key, title, first]) => `\n## ${title}\n\n${ranking(studies, key, first)}`),
-    '\n# Written notes\n\nOnly from studies the maintainer has read. Take the topic or the angle, never the reel.',
+    ...LISTS.map(([key, title, first]) => `\n## ${title}\n\n${ranking(studies, key, first, LIMITS.rows, today)}`),
+    '\n# Written notes\n\nOnly from studies of the last 30 days that the maintainer has read. Take the topic or the angle, never the reel.',
     `\n## Viral topics\n\nMost liked first.\n\n${top.length ? table(cols, top.map(row)) : none}`,
     `\n## Rising now\n\nPosted in the 14 days before the study, most likes a day first. Not repeated from the table above.\n\n${rising.length ? table(cols, rising.map(row)) : none}`,
     `\n## Script shapes of the strongest finished reels\n\n${best.map((r) => `- **${cell(r.topic)}** (${num(r.likes)} likes, ${r.length_s ? `${Math.round(r.length_s)} s` : 'length not seen'}, first payoff ${r.first_payoff_s === null ? 'not seen' : `at ${r.first_payoff_s} s`}): ${r.beats.map(cell).join('; ')}`).join('\n') || none}`,
     `\n## Lessons\n\nEach is one person's reading of their own feed.\n\n${lessons.join('\n') || none}\n`,
   ].join('\n');
-  const ranks = [count, ...LISTS.slice(0, 3).flatMap(([key, title, first]) => [`**${title}**`, ranking(studies, key, first, 10)]), NOTE].join('\n\n');
+  let trends = write();
+  while (Buffer.byteLength(trends) > LIMITS.bytes) {
+    const longest = [rising, best, lessons, top].sort((a, b) => b.length - a.length)[0];
+    if (!longest.length) break;
+    longest.pop();
+    trends = write();
+  }
+  const ranks = [count, ...LISTS.slice(0, 3).flatMap(([key, title, first]) => [`**${title}**`, ranking(studies, key, first, 10, today)]), NOTE].join('\n\n');
   return { trends, ranks, people };
+}
+
+// The numbers behind the dashboard. Only counts, dates, usernames and our own fixed labels:
+// nothing here is a sentence that a contributor wrote.
+export function numbers(studies, today = Date.now()) {
+  const now = current(studies, today);
+  const list = (key) => rank(now, key).slice(0, 12).map((x) => ({ name: name(x.k), reels: x.reels, hits: x.hits, people: x.people.size, solid: x.reels >= 10 && x.people.size >= 2 }));
+  return {
+    updated: new Date(today).toISOString().slice(0, 10),
+    merged: studies.length,
+    reels: studies.reduce((n, s) => n + s.reels.length, 0),
+    counting: now.reduce((n, s) => n + s.reels.length, 0),
+    newest: studies.map((s) => s.date).sort().at(-1) ?? null,
+    people: [...Map.groupBy(studies, (s) => s.by)].map(([who, l]) => ({ who, studies: l.length, reels: l.reduce((n, s) => n + s.reels.length, 0) })).sort((a, b) => b.reels - a.reels || a.who.localeCompare(b.who)),
+    subjects: list('subject'), styles: list('format'), openings: list('hook_type'),
+  };
 }
 
 export const fill = (text, name, body) => {
@@ -115,17 +149,27 @@ export const fill = (text, name, body) => {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dir = join(ROOT, 'studies');
   const reviewed = new Set(JSON.parse(readFileSync(join(dir, 'reviewed.json'), 'utf8')));
-  const studies = readdirSync(dir).filter((f) => /^\d{4}-.*\.json$/.test(f)).sort().map((f) => {
-    const s = JSON.parse(readFileSync(join(dir, f), 'utf8'));
-    const bad = checkStudy(s);
-    if (bad.length) throw new Error(`${f}: ${bad[0]}`);
-    return { ...s, reviewed: reviewed.has(f) };
+  // One broken file must never stop the count for everyone, so it is skipped and named.
+  const studies = readdirSync(dir).filter((f) => /^\d{4}-.*\.json$/.test(f)).sort().flatMap((f) => {
+    try {
+      const s = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+      const bad = checkStudy(s);
+      if (bad.length) throw new Error(bad[0]);
+      return [{ ...s, reviewed: reviewed.has(f) }];
+    } catch (e) { console.log(`::warning::Left out ${f}: ${plain(e.message)}`); return []; }
   });
   const out = build(studies, (s) => s.reviewed);
   writeFileSync(TRENDS, out.trends);
   const readme = join(ROOT, 'README.md');
-  let t = fill(readFileSync(readme, 'utf8'), 'ranking', out.ranks);
+  let t = fill(readFileSync(readme, 'utf8'), 'ranking', `${out.ranks}\n\nCounted on ${new Date().toISOString().slice(0, 10)}.`);
   t = fill(t, 'people', out.people.length ? table(['Who', 'Studies', 'Reels'], out.people.map(([who, n, r]) => [`[${who}](https://github.com/${who})`, n, r])) : 'No one yet. Run the study and your name goes here.');
   writeFileSync(readme, t);
+  const at = process.argv.indexOf('--site');
+  if (at > 0) {
+    const to = process.argv[at + 1];
+    mkdirSync(to, { recursive: true });
+    cpSync(join(ROOT, 'site'), to, { recursive: true });
+    writeFileSync(join(to, 'data.json'), JSON.stringify(numbers(studies)));
+  }
   console.log(`Built from ${studies.length} ${studies.length === 1 ? 'study' : 'studies'}.`);
 }

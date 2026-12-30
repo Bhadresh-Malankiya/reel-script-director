@@ -31,6 +31,10 @@ for f in studies/[0-9]*.json; do
     echo "::notice::Passed. This person already added a study in the last day, so the maintainer will merge it."; exit 0
   fi
 done
+# Many accounts at once can't flood the ranking either.
+if [ "$(git log --since='1 day ago' --diff-filter=A --name-only --format= -- studies | grep -c '\.json$' || true)" -ge 20 ]; then
+  echo "::notice::Passed. 20 studies were already added in the last day, so the maintainer will merge it."; exit 0
+fi
 CREATED="$(gh api "users/$AUTHOR" --jq .created_at)"
 if [ "$(date -u -d "$CREATED" +%s)" -gt "$(date -u -d '30 days ago' +%s)" ]; then
   echo "::notice::Passed. The GitHub account is under 30 days old, so the maintainer will merge it."; exit 0

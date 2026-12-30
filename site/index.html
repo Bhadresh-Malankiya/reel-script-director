@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>What works in reels now</title>
+<meta name="description" content="A live count of which reel topics, script styles and openings get the most likes. Open source, and free to use.">
+<meta property="og:title" content="What works in reels now">
+<meta property="og:description" content="A live count of which reel topics, script styles and openings get the most likes.">
+<meta property="og:type" content="website">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" type="module"></script>
+</head>
+<body>
+<header>
+  <p class="brand">Reel script director</p>
+  <nav><a href="https://github.com/Bhadresh-Malankiya/reel-script-director">GitHub</a></nav>
+</header>
+<main>
+  <h1>What works in reels now</h1>
+  <p class="lead">People watch reels and count what gets likes. A free Claude skill uses the counts to write new scripts.</p>
+  <dl id="tiles" class="tiles"></dl>
+  <p id="status" class="note" role="status">Loading the numbers…</p>
+  <noscript><p>This page needs JavaScript. The same numbers are in the <a href="https://github.com/Bhadresh-Malankiya/reel-script-director#readme">README</a>.</p></noscript>
+
+  <section id="live" hidden>
+    <h2>Trending now</h2>
+    <p class="note">The bar shows how often a reel of this kind was a hit. A hit is in the top quarter of its own study by likes. “Early” means under 10 reels, or only one person.</p>
+    <div class="charts" id="live-charts"></div>
+  </section>
+
+  <section>
+    <h2>From our first 151 reels</h2>
+    <p class="note">We watched these in December 2026. Each row is one strong example, not a rule.</p>
+    <div class="charts" id="starter"></div>
+  </section>
+
+  <section class="two">
+    <div>
+      <h2>Add your reels</h2>
+      <p>Paste this into Claude Code. It explains each step first. You log in to Instagram and scroll. Nothing is sent before you say yes.</p>
+      <pre id="prompt">Clone https://github.com/Bhadresh-Malankiya/reel-script-director with the GitHub CLI as my fork, read STUDY.md in it, and run the reel study with me, step by step.</pre>
+      <button id="copy" type="button">Copy the prompt</button>
+    </div>
+    <div>
+      <h2>Always the latest</h2>
+      <ul>
+        <li>A study stops counting after 90 days.</li>
+        <li>Each person’s 3 newest studies count.</li>
+        <li>Rare types leave the list once 300 reels count.</li>
+        <li>The skill’s trend file never grows over 24 KB.</li>
+      </ul>
+      <p class="note">The totals at the top keep every study ever merged.</p>
+    </div>
+  </section>
+
+  <section id="thanks" hidden>
+    <h2>People who added reels</h2>
+    <ul id="people" class="people"></ul>
+  </section>
+</main>
+<footer><p id="updated"></p><p>MIT license. Not connected to or approved by Instagram.</p></footer>
+</body>
+</html>
