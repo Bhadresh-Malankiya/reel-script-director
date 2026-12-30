@@ -64,7 +64,7 @@ function live(d) {
     if (key !== 'rank') list.sort((a, b) => (b[key] ?? -1) - (a[key] ?? -1));
     const val = (x) => (key === 'rank' ? x.rate : x[key] ?? 0), top = Math.max(...list.map(val)) || 1;
     const move = (m) => (m === null ? 'First count' : m === 'new' ? 'New in the list' : m > 0 ? `Up ${m}` : m < 0 ? `Down ${-m}` : 'Same place');
-    $('live-list').replaceChildren(...list.map((x) => el('details', {}, row('summary', `${x.place}. ${x.name}`, `${x.hits} hits in ${count(x.reels, 'reel', 'reels')}${x.solid ? '' : ', early'}`, key === 'rank' ? `${Math.round(x.rate * 100)}%` : key === 'reels' ? full(x.reels) : x.shares === null ? '–' : full(x.shares), val(x) / top),
+    $('live-list').replaceChildren(...list.map((x) => el('details', {}, row('summary', `${x.place}. ${x.name}`, `${count(x.hits, 'hit', 'hits')} in ${count(x.reels, 'reel', 'reels')}${x.solid ? '' : ', early'}`, key === 'rank' ? `${Math.round(x.rate * 100)}%` : key === 'reels' ? full(x.reels) : x.shares === null ? '–' : full(x.shares), val(x) / top),
       facts([['Hit rate', `${Math.round(x.rate * 100)}%`], ['Shares per 100 likes', x.shares === null ? 'Not known' : full(x.shares)], ['Comments per 100 likes', x.comments === null ? 'Not known' : full(x.comments)], ['Usual length', x.secs === null ? 'Not known' : `${x.secs} s`], ['People who saw it', full(x.people)], ['Since the last study', move(x.move)]]))));
   };
   $('live-sort').addEventListener('change', draw);
