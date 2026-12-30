@@ -69,7 +69,13 @@ claude plugin install reel-script-director@reel-script-director
 
 **claude.ai or the Claude app:** open [Customize > Plugins](https://claude.ai/customize/plugins), choose Add > Add marketplace, enter `Bhadresh-Malankiya/reel-script-director`, then add the plugin.
 
-**Any other agent that reads skills:** copy the folder `plugin/skills/reel-script-director`.
+**Cursor, Codex and other agents that read skills:**
+
+```
+npx skills add Bhadresh-Malankiya/reel-script-director
+```
+
+This copy doesn't update by itself. Run `npx skills update` when you want the newest version.
 
 Then ask in any language:
 
