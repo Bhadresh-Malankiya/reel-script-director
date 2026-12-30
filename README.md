@@ -1,4 +1,4 @@
-# Reel script director
+# My name first
 
 A Claude skill that writes reel and Shorts scripts. You give it a topic. It gives you one new script, line by line, with what is said, what is seen, and an estimate of how many viewers stay at each line.
 
