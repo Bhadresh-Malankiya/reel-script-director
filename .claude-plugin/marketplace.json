@@ -1,0 +1,12 @@
+{
+  "name": "reel-script-director",
+  "description": "Writes reel and Shorts scripts, and keeps learning from reels its users study",
+  "owner": { "name": "Bhadresh Malankiya" },
+  "plugins": [
+    {
+      "name": "reel-script-director",
+      "source": "./plugin",
+      "description": "One topic in, one reel script out, with a line by line retention estimate. Learns from studied reels."
+    }
+  ]
+}

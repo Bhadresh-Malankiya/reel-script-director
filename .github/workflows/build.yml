@@ -1,0 +1,26 @@
+name: Update trends
+on:
+  push:
+    branches: [main]
+    paths: ['studies/**', 'tools/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: trends
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+      - run: node tools/build.mjs
+      - name: Save what changed
+        run: |
+          git add README.md plugin/skills/reel-script-director/references/trends.md
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Update trends and ranking"
+          git push

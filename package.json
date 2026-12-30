@@ -1,0 +1,13 @@
+{
+  "name": "reel-script-director",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "study": "node tools/study.mjs start",
+    "check": "node tools/check.mjs studies/*.json",
+    "build": "node tools/build.mjs",
+    "test": "node --test tools/tools.test.mjs"
+  }
+}

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Reel study</title>
+<style>
+  :root { color-scheme: light dark; --line: light-dark(#d5d8dd, #3a3f47); --soft: light-dark(#5b6470, #a3acb8); --go: light-dark(#0a6b3d, #5fd39a); }
+  * { box-sizing: border-box; }
+  body { font: 17px/1.5 system-ui, sans-serif; max-width: 620px; margin: 0 auto; padding: 32px 20px 60px; background: light-dark(#fff, #15181c); color: light-dark(#15181c, #eceff3); }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; }
+  p { margin: 0 0 12px; } .soft { color: var(--soft); font-size: 15px; }
+  ol { list-style: none; padding: 0; margin: 28px 0; }
+  li { border-top: 1px solid var(--line); padding: 18px 0; }
+  li h2 { font-size: 18px; margin: 0 0 4px; }
+  button { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 18px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; margin: 4px 8px 0 0; }
+  button.main { background: var(--go); border-color: var(--go); color: light-dark(#fff, #10231a); }
+  button:disabled { opacity: .45; cursor: default; }
+  #time { font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  progress { width: 100%; height: 10px; accent-color: var(--go); }
+  #msg { min-height: 1.5em; font-weight: 600; }
+</style>
+<h1>Scroll reels. That's the whole job.</h1>
+<p>You log in and you scroll. This page only takes pictures of the one window you pick. It can't see your password box unless you record it, so log in first.</p>
+<ol>
+  <li><h2>1. Open Instagram and log in</h2>
+    <p class="soft">It opens in its own window. Go to Reels before you record.</p>
+    <button id="open">Open Instagram</button></li>
+  <li><h2>2. Start recording</h2>
+    <p class="soft">Pick the Instagram tab or window in the box that appears. Keep that window visible, not minimised.</p>
+    <button id="start" class="main">Start recording</button><button id="pause" disabled>Pause</button></li>
+  <li><h2>3. Scroll at your normal speed</h2>
+    <p class="soft">Watch the good ones to the end. Skip the rest after 2 or 3 seconds. Stay in Reels, and press Pause before you open messages.</p>
+    <div id="time">0:00</div><progress id="bar" max="1" value="0"></progress>
+    <p class="soft" id="aim"></p></li>
+  <li><h2>4. Finish</h2>
+    <p class="soft">Go back to Claude after this. It writes the study from the pictures.</p>
+    <button id="done" disabled>I'm done</button></li>
+</ol>
+<p id="msg" role="status"></p>
+<script>
+const C = "__CONFIG__";
+const $ = (id) => document.getElementById(id);
+const say = (t) => { $('msg').textContent = t; };
+const GAP = 24;
+let stream, stop = () => {}, paused = false, total = C.seconds, tiles = [], last = 0, sending = Promise.resolve(), over = false;
+const aim = C.target * 8;
+$('aim').textContent = `About ${Math.round(aim / 60)} minutes is usually enough for ${C.target} reels. You can stop and carry on another day.`;
+
+const show = () => {
+  const s = Math.floor(total);
+  $('time').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  $('bar').value = Math.min(1, total / aim);
+};
+show();
+
+$('open').onclick = () => window.open('https://www.instagram.com/reels/', 'reels', 'width=560,height=940');
+
+// Eight small pictures go on one sheet, each with its time under it.
+function flush() {
+  if (!tiles.length) return sending;
+  const batch = tiles; tiles = [];
+  const { width: w, height: h } = batch[0].c;
+  const cols = w < h * 0.95 ? 4 : 2;
+  const sheet = new OffscreenCanvas(cols * w, Math.ceil(batch.length / cols) * (h + GAP));
+  const g = sheet.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, sheet.width, sheet.height);
+  g.fillStyle = '#000'; g.font = 'bold 17px sans-serif'; g.textBaseline = 'middle';
+  batch.forEach((t, i) => {
+    const x = (i % cols) * w, y = Math.floor(i / cols) * (h + GAP);
+    g.drawImage(t.c, x, y, w, h);
+    g.fillText(`${t.at.toFixed(1)} s`, x + 8, y + h + GAP / 2);
+  });
+  const seconds = batch.reduce((n, t) => n + t.took, 0);
+  sending = sending.then(async () => {
+    const blob = await sheet.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
+    const r = await fetch('/sheet', { method: 'POST', body: blob, headers: { 'x-key': C.key, 'x-frames': batch.length, 'x-seconds': seconds.toFixed(2) } });
+    if (!r.ok) throw new Error(r.status);
+  }).catch(() => { over = true; stop(); say('The recorder has stopped. Go back to Claude and ask it to start the study again. What was saved is safe.'); });
+  return sending;
+}
+
+function take(src, sw, sh) {
+  const now = performance.now() / 1000;
+  if (paused || over) { last = 0; return; }
+  if (last && now - last < C.every) return;
+  // A long gap means the computer slept or the picture froze, so don't count it all.
+  const took = last ? Math.min(now - last, C.every * 3) : C.every;
+  last = now; total += took;
+  const tall = sw < sh * 0.95;
+  const k = Math.min((tall ? 390 : 780) / sw, (tall ? 740 : 496) / sh);
+  const c = new OffscreenCanvas(Math.round(sw * k), Math.round(sh * k));
+  if (tiles.length && (tiles[0].c.width !== c.width || tiles[0].c.height !== c.height)) flush();
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  tiles.push({ c, at: total, took });
+  if (tiles.length === (tall ? 8 : 6)) flush();
+  show();
+}
+
+$('start').onclick = async () => {
+  if (!navigator.mediaDevices?.getDisplayMedia || !window.MediaStreamTrackProcessor) return say('Please open this page in Chrome or Edge on a computer.');
+  try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 5 }, audio: false, preferCurrentTab: false, selfBrowserSurface: 'exclude', monitorTypeSurfaces: 'exclude' }); }
+  catch { return say('Nothing was picked, so nothing is being recorded. Press Start recording to try again.'); }
+  const track = stream.getVideoTracks()[0];
+  const reader = new MediaStreamTrackProcessor({ track, maxBufferSize: 1 }).readable.getReader();
+  let on = true;
+  stop = () => {
+    if (!on) return; on = false; last = 0;
+    reader.cancel().catch(() => {}); track.stop();
+    $('start').disabled = false; $('pause').disabled = true; $('start').textContent = 'Record again';
+  };
+  track.onended = () => { stop(); flush(); if (!over) say('Recording stopped. Record again, or press I\'m done.'); };
+  $('start').disabled = true; $('pause').disabled = false; $('done').disabled = false;
+  paused = false; $('pause').textContent = 'Pause'; say('Recording. Go and scroll.');
+  while (on) {
+    const { value: f, done } = await reader.read().catch(() => ({ done: true }));
+    if (done) break;
+    try { take(f, f.displayWidth, f.displayHeight); } finally { f.close(); }
+  }
+};
+$('pause').onclick = () => {
+  paused = !paused; $('pause').textContent = paused ? 'Carry on' : 'Pause';
+  say(paused ? 'Paused. Nothing is being recorded.' : 'Recording. Go and scroll.');
+};
+$('done').onclick = async () => {
+  stop(); await flush(); if (over) return; over = true;
+  await fetch('/done', { method: 'POST', headers: { 'x-key': C.key } }).catch(() => {});
+  document.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+  say('Saved. You can close this page and go back to Claude.');
+};
+addEventListener('beforeunload', (e) => { if (!over && tiles.length) e.preventDefault(); });
+</script>
+</html>

@@ -1,0 +1,38 @@
+name: Study check
+# Runs this repo's own copy of the check. Code from the pull request is never run:
+# its study file is only read as text.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Check the study
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags "https://github.com/$GITHUB_REPOSITORY" "refs/pull/$PR/head"
+          git -c core.quotePath=true diff --no-renames --name-status "HEAD...$HEAD" > /tmp/changed
+          cat /tmp/changed
+          if [ "$AUTHOR" = "$OWNER" ] && ! grep -q $'\tstudies/' /tmp/changed; then
+            echo "Maintainer change with no study in it."; exit 0
+          fi
+          if [ "$(wc -l < /tmp/changed)" != 1 ] || ! grep -qP '^A\tstudies/\d{4}-\d{2}-\d{2}-[0-9a-f]{6}\.json$' /tmp/changed; then
+            echo "::error::A contribution adds exactly one new file in studies/, made by the study prompt in the README."; exit 1
+          fi
+          FILE="$(cut -f2 /tmp/changed)"
+          [ "$(git ls-tree "$HEAD" "$FILE" | cut -d' ' -f1)" = 100644 ] || { echo "::error::The study must be a plain file."; exit 1; }
+          git show "$HEAD:$FILE" > "/tmp/$(basename "$FILE")"
+          node tools/check.mjs "/tmp/$(basename "$FILE")"

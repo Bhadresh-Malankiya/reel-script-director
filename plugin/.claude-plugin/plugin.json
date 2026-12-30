@@ -1,0 +1,8 @@
+{
+  "name": "reel-script-director",
+  "description": "One topic in, one reel script out, with a line by line retention estimate. Learns from studied reels.",
+  "author": { "name": "Bhadresh Malankiya" },
+  "homepage": "https://github.com/Bhadresh-Malankiya/reel-script-director",
+  "license": "MIT",
+  "keywords": ["reels", "shorts", "instagram", "script", "hooks"]
+}
