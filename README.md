@@ -11,7 +11,39 @@ It learns from reels that real people watch. Anyone can add 100 reels to it with
 Counted by itself after every change to this repo, from the studies people send.
 
 <!-- ranking:start -->
-No study has been merged yet, so the live ranking is empty. Until the first one arrives, use the ranking from our own 151 reels below.
+**52 reels** counted from **1 study** by **1 person**. Newest study: 2026-12-30.
+
+**Trending subjects**
+
+| Rank | Subject | Reels | Hits | Hit rate | Shares per like | Comments per like | People | Move | Solid |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Loans and debt | 8 | 4 | 50% | 0.01 | 0.01 | 1 | - | early |
+| 2 | Budget trip | 8 | 3 | 38% | 0.04 | 0.03 | 1 | - | early |
+| 3 | Family humour | 10 | 3 | 30% | 0.03 | 0.01 | 1 | - | early |
+| 4 | Phone tips | 7 | 1 | 14% | 0.04 | 0.02 | 1 | - | early |
+| 5 | Small shop life | 9 | 1 | 11% | 0.04 | 0.03 | 1 | - | early |
+| 6 | Street food | 10 | 1 | 10% | 0.01 | 0 | 1 | - | early |
+
+**Script styles**
+
+| Rank | Script style | Reels | Hits | Hit rate | Shares per like | Comments per like | People | Move | Solid |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Real screen proof | 10 | 5 | 50% | 0.01 | 0 | 1 | - | early |
+| 2 | List | 10 | 3 | 30% | 0.02 | 0.02 | 1 | - | early |
+| 3 | Two people, question and answer | 11 | 3 | 27% | 0.07 | 0.01 | 1 | - | early |
+| 4 | Story with a turn | 11 | 2 | 18% | 0.01 | 0.02 | 1 | - | early |
+| 5 | Person talking to camera | 10 | 0 | 0% | 0.05 | 0.03 | 1 | - | early |
+
+**Openings**
+
+| Rank | How it opens | Reels | Hits | Hit rate | Shares per like | Comments per like | People | Move | Solid |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Question | 13 | 6 | 46% | 0.01 | 0 | 1 | - | early |
+| 2 | Your belief is wrong | 13 | 4 | 31% | 0.03 | 0 | 1 | - | early |
+| 3 | Danger or loss | 13 | 3 | 23% | 0.01 | 0 | 1 | - | early |
+| 4 | Money | 13 | 0 | 0% | 0.07 | 0.19 | 1 | - | early |
+
+**Hits** are reels in the top quarter of their own study by likes. **Move** compares with the ranking before the newest study. **Solid** means at least 10 reels from 2 people; the rest is an early sign. Ads, reels under 2 days old and studies over 90 days old are left out.
 <!-- ranking:end -->
 
 The full list, with the script shapes behind it, is in [trends.md](plugin/skills/reel-script-director/references/trends.md).
@@ -122,7 +154,9 @@ Instagram's [terms](https://help.instagram.com/581066165581870) don't allow coll
 ## Contributors
 
 <!-- people:start -->
-No one yet. Run the study and your name goes here.
+| Who | Studies | Reels |
+| --- | --- | --- |
+| [Bhadresh-Malankiya](https://github.com/Bhadresh-Malankiya) | 1 | 52 |
 <!-- people:end -->
 
 ## License
