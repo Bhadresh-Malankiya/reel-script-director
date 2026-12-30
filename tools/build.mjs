@@ -57,8 +57,9 @@ export function rank(studies, key) {
     const top = new Set([...rs].sort((a, b) => b.likes - a.likes).slice(0, Math.ceil(rs.length / 4)));
     for (const r of rs) {
       if (r[key] === 'other') continue;
-      const x = g.get(r[key]) ?? { k: r[key], reels: 0, hits: 0, people: new Set(), shares: [], comments: [] };
+      const x = g.get(r[key]) ?? { k: r[key], reels: 0, hits: 0, people: new Set(), shares: [], comments: [], secs: [] };
       x.reels += 1; x.hits += top.has(r) ? 1 : 0; x.people.add(r.by); g.set(r[key], x);
+      if (r.length_s) x.secs.push(r.length_s);
       for (const c of ['shares', 'comments']) if (r[c] !== null && r.likes > 0) x[c].push(r[c] / r.likes);
     }
   }
@@ -127,7 +128,17 @@ export function build(studies, words = () => false, today = Date.now()) {
 // nothing here is a sentence that a contributor wrote.
 export function numbers(studies, today = Date.now()) {
   const now = current(studies, today);
-  const list = (key) => rank(now, key).slice(0, 12).map((x) => ({ name: name(x.k), reels: x.reels, hits: x.hits, people: x.people.size, solid: x.reels >= 10 && x.people.size >= 2 }));
+  const last = studies.map((s) => s.date).sort().at(-1);
+  const before = current(studies.filter((s) => s.date < last), today);
+  const per100 = (a) => (a.length ? Math.round(median(a) * 100) : null);
+  const list = (key) => {
+    const was = new Map(rank(before, key).map((x, i) => [x.k, i]));
+    return rank(now, key).slice(0, 20).map((x, i) => ({ name: name(x.k), reels: x.reels, hits: x.hits, people: x.people.size, solid: x.reels >= 10 && x.people.size >= 2,
+      shares: per100(x.shares), comments: per100(x.comments), secs: x.secs.length ? Math.round(median(x.secs)) : null,
+      move: !before.length ? null : was.has(x.k) ? was.get(x.k) - i : 'new' }));
+  };
+  const months = {};
+  for (const s of studies) months[s.date.slice(0, 7)] = (months[s.date.slice(0, 7)] ?? 0) + s.reels.length;
   return {
     updated: new Date(today).toISOString().slice(0, 10),
     merged: studies.length,
@@ -135,7 +146,8 @@ export function numbers(studies, today = Date.now()) {
     counting: now.reduce((n, s) => n + s.reels.length, 0),
     newest: studies.map((s) => s.date).sort().at(-1) ?? null,
     people: [...Map.groupBy(studies, (s) => s.by)].map(([who, l]) => ({ who, studies: l.length, reels: l.reduce((n, s) => n + s.reels.length, 0) })).sort((a, b) => b.reels - a.reels || a.who.localeCompare(b.who)),
-    subjects: list('subject'), styles: list('format'), openings: list('hook_type'),
+    subjects: list('subject'), styles: list('format'), openings: list('hook_type'), kinds: list('kind'),
+    months: Object.entries(months).sort().slice(-12).map(([month, reels]) => ({ month, reels })),
   };
 }
 

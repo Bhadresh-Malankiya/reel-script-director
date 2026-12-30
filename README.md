@@ -1,3 +1,5 @@
+<img src="site/icon.svg" width="72" height="72" alt="Reel script director logo">
+
 # Reel script director
 
 A free Claude skill that writes scripts for reels and Shorts.

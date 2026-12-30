@@ -3,65 +3,125 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>What works in reels now</title>
-<meta name="description" content="A live count of which reel topics, script styles and openings get the most likes. Open source, and free to use.">
+<meta name="description" content="See which reel ideas, openings and script shapes get the most likes, views and shares. Free, open source, and updated after every study.">
 <meta property="og:title" content="What works in reels now">
-<meta property="og:description" content="A live count of which reel topics, script styles and openings get the most likes.">
+<meta property="og:description" content="See which reel ideas, openings and script shapes get the most likes, views and shares.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://bhadresh-malankiya.github.io/reel-script-director/">
+<meta property="og:image" content="https://bhadresh-malankiya.github.io/reel-script-director/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Same maker, a better idea: 294 times the views">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script src="app.js" type="module"></script>
 </head>
 <body>
-<header>
-  <p class="brand">Reel script director</p>
-  <nav><a href="https://github.com/Bhadresh-Malankiya/reel-script-director">GitHub</a></nav>
-</header>
-<main>
-  <h1>What works in reels now</h1>
-  <p class="lead">People watch reels and count what gets likes. A free Claude skill uses the counts to write new scripts.</p>
-  <dl id="tiles" class="tiles"></dl>
-  <p id="status" class="note" role="status">Loading the numbers…</p>
-  <noscript><p>This page needs JavaScript. The same numbers are in the <a href="https://github.com/Bhadresh-Malankiya/reel-script-director#readme">README</a>.</p></noscript>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="top">
+  <header class="wrap">
+    <a class="brand" href="./"><img src="icon.svg" width="36" height="36" alt="">Reel script director</a>
+    <nav aria-label="Main"><a href="#ideas">Ideas</a><a href="#openings">Openings</a><a href="#shapes">Scripts</a><a class="git" href="https://github.com/Bhadresh-Malankiya/reel-script-director">Get the skill</a></nav>
+  </header>
+  <div class="wrap hero">
+    <div>
+      <h1>What works in reels now</h1>
+      <p class="lead">We study real reels and count what people like and share. A free Claude skill uses this to write new scripts.</p>
+      <dl id="stats" class="stats"></dl>
+      <p id="status" class="quiet" role="status">Loading the numbers…</p>
+      <noscript><p>This page needs JavaScript. The same numbers are in the <a href="https://github.com/Bhadresh-Malankiya/reel-script-director#readme">README</a>.</p></noscript>
+    </div>
+    <section class="story" id="story" aria-label="Main findings" hidden>
+      <div class="ticks" id="ticks" aria-hidden="true"></div>
+      <div id="card" aria-live="polite"></div>
+      <div class="turn"><button type="button" id="back">Back</button><span id="where"></span><button type="button" id="next">Next</button></div>
+    </section>
+  </div>
+</div>
 
-  <section id="live" hidden>
+<main id="main" class="wrap">
+  <section id="live">
     <h2>Trending now</h2>
-    <p class="note">The bar shows how often a reel of this kind was a hit. A hit is in the top quarter of its own study by likes. “Early” means under 10 reels, or only one person.</p>
-    <div class="charts" id="live-charts"></div>
+    <div id="live-empty" class="invite" hidden>
+      <p><strong>This list starts with the first study.</strong> Someone scrolls 100 reels, and the top topics, script styles and openings show up here by themselves.</p>
+      <a class="button" href="#add">Add the first study</a>
+    </div>
+    <div id="live-full" hidden>
+      <p class="note">A hit is a reel in the top quarter of its own study by likes. Tap a row for details.</p>
+      <div class="controls"><div class="group" id="live-tabs" role="group" aria-label="What to show"></div><label>Sort by <select id="live-sort"><option value="rank">Best hit rate</option><option value="reels">Most reels</option><option value="shares">Most shared</option></select></label></div>
+      <div id="live-list" class="list"></div>
+      <div id="growth" class="growth" hidden><h3>Reels added each month</h3><div id="months" class="months"></div></div>
+    </div>
   </section>
 
-  <section>
-    <h2>From our first 151 reels</h2>
-    <p class="note">We watched these in December 2026. Each row is one strong example, not a rule.</p>
-    <div class="charts" id="starter"></div>
+  <section id="ideas">
+    <h2>The idea matters most</h2>
+    <p class="note">Each row is one maker: their best reel against the views they usually get. The look was mostly the same. The idea changed.</p>
+    <div class="controls"><div class="group" id="idea-sort" role="group" aria-label="Compare by"></div><span id="idea-key" hidden><i class="key"></i>Best reel<i class="key rest"></i>Usual reel</span></div>
+    <div id="idea-list" class="list plain"></div>
   </section>
 
-  <section class="two">
+  <div class="pair">
+    <section id="openings">
+      <h2>How to open</h2>
+      <p class="note">The first 2 seconds, compared in 28 reels.</p>
+      <div class="controls"><div class="group" id="hook-sort" role="group" aria-label="Compare by"></div></div>
+      <div id="hook-list" class="list plain"></div>
+    </section>
+    <section id="payoff">
+      <h2>When to give the answer</h2>
+      <p class="note">How far into the video viewers first get what the opening promised. From 78 reels.</p>
+      <div id="pay-list" class="list plain"></div>
+    </section>
+  </div>
+
+  <section id="shapes">
+    <h2>Find a script shape</h2>
+    <p class="note">Real examples from our first reels, step by step. Use the shape, then write your own lines.</p>
+    <div class="controls">
+      <input id="find" type="search" placeholder="Search, for example: story, price, joke" aria-label="Search script shapes">
+      <div class="group" id="length" role="group" aria-label="Length"></div>
+      <label>Sort by <select id="shape-sort"><option value="likes">Most likes</option><option value="shares">Most shares</option><option value="ratio">Shares per 100 likes</option><option value="short">Shortest first</option></select></label>
+    </div>
+    <p id="found" class="quiet" role="status"></p>
+    <div id="shape-list" class="list"></div>
+    <button type="button" id="more" class="button line">Show all</button>
+  </section>
+
+  <section id="add" class="add">
     <div>
       <h2>Add your reels</h2>
-      <p>Paste this into Claude Code. It explains each step first. You log in to Instagram and scroll. Nothing is sent before you say yes.</p>
+      <p>You need a computer, Claude Code and a GitHub account. Paste this prompt. Claude explains each step before it starts.</p>
       <pre id="prompt">Clone https://github.com/Bhadresh-Malankiya/reel-script-director with the GitHub CLI as my fork, read STUDY.md in it, and run the reel study with me, step by step.</pre>
-      <button id="copy" type="button">Copy the prompt</button>
+      <button id="copy" class="button" type="button">Copy the prompt</button>
     </div>
-    <div>
-      <h2>Always the latest</h2>
-      <ul>
-        <li>A study stops counting after 90 days.</li>
-        <li>Each person’s 3 newest studies count.</li>
-        <li>Rare types leave the list once 300 reels count.</li>
-        <li>The skill’s trend file never grows over 24 KB.</li>
-      </ul>
-      <p class="note">The totals at the top keep every study ever merged.</p>
-    </div>
+    <ol>
+      <li><strong>You scroll.</strong> Log in to Instagram yourself and watch reels as always.</li>
+      <li><strong>Claude counts.</strong> It reads pictures of that window. They are deleted at the end.</li>
+      <li><strong>You say yes.</strong> Nothing is sent before that.</li>
+      <li><strong>It checks and updates.</strong> A correct study is added by itself, and this page counts again.</li>
+    </ol>
   </section>
 
   <section id="thanks" hidden>
     <h2>People who added reels</h2>
     <ul id="people" class="people"></ul>
   </section>
+
+  <section>
+    <h2>How far to trust this</h2>
+    <ul class="trust">
+      <li>Our first 151 reels are from December 2026 and mostly from one feed. Groups are small, so read them as hints.</li>
+      <li>The check stops edited files, but can’t prove that someone watched the reels. A result is marked early until 10 reels and 2 people back it.</li>
+      <li>A study stops counting after 90 days. Rare types leave the list by themselves.</li>
+    </ul>
+  </section>
 </main>
-<footer><p id="updated"></p><p>MIT license. Not connected to or approved by Instagram.</p></footer>
+<footer><div class="wrap"><p id="updated"></p><p>Free under the MIT license. Not connected to or approved by Instagram. <a href="https://github.com/Bhadresh-Malankiya/reel-script-director">See everything on GitHub</a></p></div></footer>
 </body>
 </html>
